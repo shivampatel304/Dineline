@@ -1,0 +1,12 @@
+{
+  "name": "dineline",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup": "pnpm install && pnpm --dir agent install && pnpm --dir api install && pnpm --dir web install",
+    "dev": "concurrently -n livekit,agent,api,web -c magenta,blue,green,yellow \"livekit-server --dev\" \"pnpm --dir agent dev\" \"pnpm --dir api dev\" \"pnpm --dir web dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
