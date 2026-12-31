@@ -5,12 +5,16 @@ import * as openai from '@livekit/agents-plugin-openai';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { createAgent } from './agent.ts';
+import { prisma } from './db.ts';
 
-dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
 
 export default defineAgent({
   // runs once for every room the agent joins
   entry: async (ctx) => {
+    // Close this call's database connections when the call ends
+    ctx.addShutdownCallback(() => prisma.$disconnect());
+
     const session = new voice.AgentSession({
       // ears: speech to text
       stt: new deepgram.STT({

@@ -223,3 +223,6 @@ ehthumbs.db
 
 # GitHub CLI
 .github/personal-instructions.md
+
+# Prisma client, rebuilt by "prisma generate"
+src/generated

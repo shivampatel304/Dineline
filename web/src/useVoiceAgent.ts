@@ -155,7 +155,7 @@ export function useVoiceAgent() {
     try {
       // 1. Get a pass from our server
       const response = await fetch('/api/token');
-      if (!response.ok) throw new Error('Could not get a token. Is the API running?');
+      if (!response.ok) throw new Error('Could not get a token. Is server.ts running?');
       const { url, token }: TokenResponse = await response.json();
       if (roomRef.current !== room) return; // the user hung up while we waited
 

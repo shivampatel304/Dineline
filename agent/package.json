@@ -12,7 +12,11 @@
     "test": "vitest --run",
     "test:watch": "vitest",
     "dev": "node src/main.ts dev",
-    "start": "node src/main.ts start"
+    "start": "node src/main.ts start",
+    "postinstall": "prisma generate",
+    "db:push": "prisma db push && prisma generate",
+    "db:seed": "node prisma/seed.ts",
+    "db:studio": "prisma studio"
   },
   "engines": {
     "node": ">=24.0.0",
@@ -25,6 +29,7 @@
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
     "jiti": "^2.7.0",
+    "prisma": "^7.10.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.70.0",
     "vitest": "^4.1.11"
@@ -36,6 +41,8 @@
     "@livekit/agents-plugin-openai": "~1.12.1",
     "@livekit/plugins-ai-coustics": "^0.3.2",
     "@livekit/rtc-node": "^0.13.35",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
     "dotenv": "^17.4.2",
     "zod": "^4.6.5"
   }
