@@ -4,21 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k -n server,vite \"node --watch server.ts\" \"vite\"",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "start": "node server.ts"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^6.0.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
     "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6"
   }

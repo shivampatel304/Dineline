@@ -1,4 +1,5 @@
 import { Agent, dedent, llm } from '@livekit/agents';
+import { getMenu } from './services/menu.ts';
 
 // Lucia, the voice assistant for Three Amigos.
 export function createAgent() {
@@ -56,13 +57,12 @@ export function createAgent() {
         name: 'getAllMenuItems',
         description: `'Get the full menu: dishes, prices, ingredients and what is available. Use this for any question about food, drinks or prices.`,
         execute: async () => {
-          const url = `http://localhost:3000/api/menu`;
-          const response = await fetch(url);
-          if (!response.ok) {
-            throw new llm.ToolError(`Could not fetch menu items`);
+          try {
+            return await getMenu();
+          } catch (error) {
+            console.error('Could not read the menu:', error);
+            throw new llm.ToolError('The menu is unavailable right now.');
           }
-          const data = await response.json();
-          return data;
         },
       }),
     ],
