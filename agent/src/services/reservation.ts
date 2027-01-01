@@ -173,3 +173,104 @@ export async function bookReservation({
     };
   }
 }
+
+export async function findReservations(contactNumber: string) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+
+  const reservations = await prisma.reservation.findMany({
+    where: {
+      user: { contactNumber },
+      date: { gte: new Date(`${today}T00:00:00.000Z`) },
+    },
+    orderBy: [{ date: 'asc' }, { time: 'asc' }],
+  });
+
+  return reservations.map((reservation) => ({
+    reservationId: reservation.id,
+    date: reservation.date.toISOString().slice(0, 10),
+    time: reservation.time.toISOString().slice(11, 16),
+    noOfPeople: reservation.noOfPeople,
+  }));
+}
+
+interface ReservationChanges {
+  reservationId: number;
+  contactNumber: string;
+  date: string;
+  time: string;
+  noOfPeople: number;
+}
+
+export async function updateReservation({
+  reservationId,
+  contactNumber,
+  date,
+  time,
+  noOfPeople,
+}: ReservationChanges) {
+  const newDate = new Date(`${date}T00:00:00.000Z`);
+  const newTime = new Date(`1970-01-01T${time}:00.000Z`);
+  const startTime = getMinutes(newTime);
+
+  if (Number.isNaN(newDate.getTime()) || newDate.toISOString().slice(0, 10) !== date) {
+    return { success: false, message: 'Invalid reservation date.' };
+  }
+
+  if (startTime + RESERVATION_DURATION > 24 * 60) {
+    return { success: false, message: 'Reservation cannot extend past midnight.' };
+  }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const reservation = await tx.reservation.findFirst({
+            where: { id: reservationId, user: { contactNumber } },
+          });
+
+          if (!reservation) {
+            return { success: false, message: 'Reservation not found.' };
+          }
+
+          const otherReservations = await tx.reservation.findMany({
+            where: { date: newDate, id: { not: reservationId } },
+          });
+
+          const busyTableIds = otherReservations
+            .filter((other) => Math.abs(getMinutes(other.time) - startTime) < RESERVATION_DURATION)
+            .map((other) => other.tableId);
+
+          const table = await tx.table.findFirst({
+            where: { capacity: { gte: noOfPeople }, id: { notIn: busyTableIds } },
+            orderBy: { capacity: 'asc' },
+          });
+
+          if (!table) {
+            return {
+              success: false,
+              message: 'No tables are available for that time. The original reservation is unchanged.',
+            };
+          }
+
+          await tx.reservation.update({
+            where: { id: reservationId },
+            data: { tableId: table.id, date: newDate, time: newTime, noOfPeople },
+          });
+
+          return { success: true, message: 'Reservation updated!', date, time, noOfPeople };
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error) {
+      const isConflict =
+        typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034';
+
+      if (!isConflict) {
+        console.error('Reservation update error:', error);
+        break;
+      }
+    }
+  }
+
+  return { success: false, message: 'Unable to update the reservation. Please try again.' };
+}
