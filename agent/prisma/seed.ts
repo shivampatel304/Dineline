@@ -1,9 +1,4 @@
-// Replaces the whole menu with the dishes below. Run it with: pnpm db:seed
-// Careful: changes made directly in the database are lost, so edit prices here.
-//
-// Dishes: https://3amigosrestaurants.com/en/menu/ (read December 31, 2026)
-// Prices: that menu shows none, so these come from online ordering for the
-// Sainte-Catherine Street location. Prices in the restaurant may be different.
+
 import { prisma } from '../src/db.ts';
 
 type Dish = { name: string; price: number; ingredients: string[] };
@@ -161,7 +156,7 @@ const menu: Record<string, Dish[]> = {
   ],
 };
 
-// "Jalapeños Rellenos con Queso" becomes "jalapenos-rellenos-con-queso"
+// Convert dish names into IDs
 function toId(name: string): string {
   return name
     .normalize('NFD')
@@ -180,11 +175,45 @@ const dishes = Object.entries(menu).flatMap(([category, items]) =>
   })),
 );
 
-// A transaction does both steps or neither, so the menu can never be left empty
-const [removed, added] = await prisma.$transaction([
-  prisma.menuItem.deleteMany(),
-  prisma.menuItem.createMany({ data: dishes }),
-]);
-console.log(`Removed ${removed.count} old dishes and added ${added.count}`);
+// Restaurant tables
+const tables = [
+  { capacity: 2 },
+  { capacity: 2 },
+  { capacity: 2 },
+  { capacity: 4 },
+  { capacity: 4 },
+  { capacity: 4 },
+  { capacity: 4 },
+  { capacity: 6 },
+  { capacity: 6 },
+  { capacity: 8 },
+  { capacity: 8 },
+];
 
-await prisma.$disconnect();
+async function main() {
+  // Replace existing menu
+  const [removedMenu, addedMenu] = await prisma.$transaction([
+    prisma.menuItem.deleteMany(),
+    prisma.menuItem.createMany({ data: dishes }),
+  ]);
+
+  console.log(
+    `Removed ${removedMenu.count} old dishes and added ${addedMenu.count} menu items.`,
+  );
+
+  // Add tables without deleting existing tables or reservations
+  const addedTables = await prisma.table.createMany({
+    data: tables,
+  });
+
+  console.log(`Added ${addedTables.count} restaurant tables.`);
+}
+
+main()
+  .catch((error) => {
+    console.error('Seeding failed:', error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

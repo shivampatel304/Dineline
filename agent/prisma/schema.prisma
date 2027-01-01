@@ -16,3 +16,31 @@ model MenuItem {
   ingredients String[]
   available   Boolean  @default(true)
 }
+
+model Table {
+  id Int @id @default(autoincrement()) @unique
+  capacity  Int
+  reservations reservation[]
+}
+
+model UserDetails {
+  id  Int  @id @default(autoincrement()) @unique
+  firstName String
+  lastName  String
+  contactNumber String @unique
+  reservations reservation[]
+}
+
+model reservation {
+  id Int @id @default(autoincrement()) @unique
+  userId Int
+  user  UserDetails @relation(fields: [userId], references: [id])
+  tableId Int
+  table Table @relation(fields: [tableId], references: [id])
+  date DateTime @db.Date
+  time DateTime @db.Time
+  noOfPeople Int
+
+  @@index([date, time])
+  @@index([tableId, date])
+}
