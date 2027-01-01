@@ -29,6 +29,7 @@ model UserDetails {
   lastName  String
   contactNumber String @unique
   reservations reservation[]
+  orders Order[]
 }
 
 model reservation {
@@ -43,4 +44,22 @@ model reservation {
 
   @@index([date, time])
   @@index([tableId, date])
+}
+
+model Order {
+  id Int @id @default(autoincrement())
+  userId Int
+  user UserDetails @relation(fields: [userId], references: [id])
+  items OrderItem[]
+  totalCents Int
+  createdAt DateTime @default(now())
+}
+
+model OrderItem {
+  id Int @id @default(autoincrement())
+  orderId Int
+  order Order @relation(fields: [orderId], references: [id])
+  name String
+  priceCents Int
+  quantity Int
 }
