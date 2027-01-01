@@ -1,118 +1,175 @@
 import { prisma } from '../db.ts';
-import type { Prisma } from '../generated/prisma/client.ts';
 
-const DURATION_MINUTES = 90;
-const MINUTES_IN_DAY = 24 * 60;
-const MAX_ATTEMPTS = 3;
+const RESERVATION_DURATION = 90;
 
-export interface BookingRequest {
-  firstName: string;
-  lastName: string;
-  contactNumber: string;
-  noOfPeople: number;
-  date: string; // YYYY-MM-DD
-  time: string; // HH:MM, 24-hour
+function getMinutes(time: Date): number {
+  return time.getUTCHours() * 60 + time.getUTCMinutes();
 }
 
-export async function bookReservation(request: BookingRequest) {
-  const date = parseDate(request.date);
-  if (!date) {
-    return { success: false, message: 'Invalid reservation date.' };
-  }
+function minutesToDate(minutes: number): Date {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
 
-  const startMinutes = toMinutes(request.time);
-  if (startMinutes + DURATION_MINUTES > MINUTES_IN_DAY) {
-    return { success: false, message: 'Reservation cannot extend past midnight.' };
-  }
-
-  return retryOnConflict(() =>
-    prisma.$transaction((tx) => createBooking(tx, request, date, startMinutes), {
-      isolationLevel: 'Serializable',
-    }),
+  return new Date(
+    `1970-01-01T${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00.000Z`
   );
 }
 
-async function createBooking(
-  tx: Prisma.TransactionClient,
-  request: BookingRequest,
-  date: Date,
-  startMinutes: number,
-) {
-  const { firstName, lastName, contactNumber, noOfPeople } = request;
-
-  const table = await tx.table.findFirst({
-    where: {
-      capacity: { gte: noOfPeople },
-      reservations: { none: { date, time: overlapping(startMinutes) } },
-    },
-    orderBy: { capacity: 'asc' },
-  });
-  if (!table) {
-    return { success: false, message: 'Sorry, no tables are available for that time.' };
-  }
-
-  const user = await tx.userDetails.upsert({
-    where: { contactNumber },
-    update: { firstName, lastName },
-    create: { firstName, lastName, contactNumber },
-  });
-
-  const booking = await tx.reservation.create({
-    data: {
-      userId: user.id,
-      tableId: table.id,
-      date,
-      time: toTime(startMinutes),
-      noOfPeople,
-    },
-  });
-
-  return {
-    success: true,
-    message: 'Reservation successfully created!',
-    reservationId: booking.id,
-    tableId: table.id,
-    date: request.date,
-    time: request.time,
-    guests: noOfPeople,
-    duration: `${DURATION_MINUTES} minutes`,
-  };
+interface ReservationDetails {
+  firstName: string;
+  lastName: string;
+  noOfPeople: number;
+  contactNumber: string;
+  date: string;
+  time: string;
 }
 
-function overlapping(startMinutes: number): Prisma.DateTimeFilter {
-  const earliest = startMinutes - DURATION_MINUTES;
-  const latest = startMinutes + DURATION_MINUTES;
-  return {
-    ...(earliest >= 0 && { gt: toTime(earliest) }),
-    ...(latest < MINUTES_IN_DAY && { lt: toTime(latest) }),
-  };
-}
+export async function bookReservation({
+  firstName,
+  lastName,
+  noOfPeople,
+  contactNumber,
+  date,
+  time,
+}: ReservationDetails) {
+  try {
+    const reservationDate = new Date(`${date}T00:00:00.000Z`);
+    const reservationTime = new Date(`1970-01-01T${time}:00.000Z`);
 
-async function retryOnConflict<T>(action: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await action();
-    } catch (error) {
-      if (!isConflict(error) || attempt === MAX_ATTEMPTS) throw error;
+    if (
+      Number.isNaN(reservationDate.getTime()) ||
+      reservationDate.toISOString().slice(0, 10) !== date
+    ) {
+      return {
+        success: false,
+        message: 'Invalid reservation date.',
+      };
     }
+
+    const startTime = getMinutes(reservationTime);
+    const endTime = startTime + RESERVATION_DURATION;
+
+    if (endTime > 24 * 60) {
+      return {
+        success: false,
+        message: 'Reservation cannot extend past midnight.',
+      };
+    }
+
+    const lowerBound = startTime - RESERVATION_DURATION;
+    const upperBound = endTime;
+
+    const timeFilter: { gt?: Date; lt?: Date } = {};
+
+    if (lowerBound >= 0) {
+      timeFilter.gt = minutesToDate(lowerBound);
+    }
+
+    if (upperBound < 24 * 60) {
+      timeFilter.lt = minutesToDate(upperBound);
+    }
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const result = await prisma.$transaction(
+          async (tx) => {
+
+            
+            const availableTable = await tx.table.findFirst({
+              where: {
+                capacity: {
+                  gte: noOfPeople,
+                },
+                reservations: {
+                  none: {
+                    date: reservationDate,
+                    time: timeFilter,
+                  },
+                },
+              },
+              orderBy: {
+                capacity: 'asc',
+              },
+            });
+
+            if (!availableTable) {
+              return {
+                success: false,
+                message: 'Sorry, no tables are available for that time.',
+              };
+            }
+
+            
+            const user = await tx.userDetails.upsert({
+              where: {
+                contactNumber,
+              },
+              update: {
+                firstName,
+                lastName,
+              },
+              create: {
+                firstName,
+                lastName,
+                contactNumber,
+              },
+            });
+
+            
+            const booking = await tx.reservation.create({
+              data: {
+                userId: user.id,
+                tableId: availableTable.id,
+                date: reservationDate,
+                time: reservationTime,
+                noOfPeople,
+              },
+            });
+
+            return {
+              success: true,
+              message: 'Reservation successfully created!',
+              reservationId: booking.id,
+              tableId: availableTable.id,
+              date,
+              time,
+              guests: noOfPeople,
+              duration: '90 minutes',
+            };
+          },
+          {
+            isolationLevel: 'Serializable',
+          }
+        );
+
+        return result;
+
+      } catch (error) {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          error.code === 'P2034' &&
+          attempt < 2
+        ) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    return {
+      success: false,
+      message: 'Unable to secure the table. Please try again.',
+    };
+
+  } catch (error) {
+    console.error('Reservation error:', error);
+
+    return {
+      success: false,
+      message: 'Unable to complete the reservation. Please try again.',
+    };
   }
-}
-
-function isConflict(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034';
-}
-
-function parseDate(text: string): Date | null {
-  const date = new Date(`${text}T00:00:00.000Z`);
-  const isReal = !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
-  return isReal ? date : null;
-}
-
-function toMinutes(time: string): number {
-  const [hours = 0, minutes = 0] = time.split(':').map(Number);
-  return hours * 60 + minutes;
-}
-
-function toTime(minutes: number): Date {
-  return new Date(Date.UTC(1970, 0, 1, 0, minutes));
 }

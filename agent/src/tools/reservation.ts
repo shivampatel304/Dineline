@@ -17,15 +17,5 @@ export const bookReservation = llm.tool({
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   }),
 
-  execute: async (request) => {
-    try {
-      return await reservationService.bookReservation(request);
-    } catch (error) {
-      console.error('Reservation error:', error);
-      return {
-        success: false,
-        message: 'Unable to complete the reservation. Please try again.',
-      };
-    }
-  },
+  execute: async (details) => reservationService.bookReservation(details),
 });
