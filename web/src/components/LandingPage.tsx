@@ -2,7 +2,7 @@ import { Dial } from './Dial.tsx';
 
 type LandingPageProps = { onCall: () => void; error: string | null };
 
-// Keep these true: they should match agent/src/services/menu.ts and agent/src/agent.ts
+// Keep these true: they should match agent/prisma/seed.ts and agent/src/instructions.ts
 const EXAMPLES = [
   {
     question: 'How much are the chicken tacos?',

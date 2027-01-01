@@ -49,7 +49,8 @@ In `web/`, run `pnpm build` and then `pnpm start`. One program now serves the pa
 
 | To change | Edit |
 |---|---|
-| What the agent says and how it behaves | `agent/src/agent.ts` |
+| What the agent says and how it behaves | `agent/src/instructions.ts` |
+| What the agent can do | Add a file in `agent/src/tools/`, then list the tool in `agent/src/agent.ts` |
 | The STT, LLM or TTS provider | `agent/src/main.ts` |
 | The dishes on the menu | The `MenuItem` table in Postgres |
 | The shape of the tables | `agent/prisma/schema.prisma`, then run `pnpm db:push` |
